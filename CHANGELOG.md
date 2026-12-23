@@ -1,5 +1,12 @@
 # Changelog
 
+## Ultimate alpha.3 — 2026-12-23
+
+- Add an explicit debug-build **Developer: Sleep logs** opt-in, off by default and independent of monitoring and DND.
+- Retain state transitions, own-rule requests/readbacks and lifecycle diagnostics in a separate bounded log so repeated raw reports cannot erase them. Coalesce identical raw reports with counts and elapsed-time ranges.
+- Include process, version, elapsed-time and subscription generation diagnostics for investigating a missed or stale first report after reconnect. The native sleep state filter, DND fail-open policy, ownership, permissions and retry behavior remain unchanged. No new polling or wake locks.
+- Version code 11. Host tests and Android build do not establish on-watch behavior.
+
 ## Ultimate alpha.2 — 2026-12-23
 
 - Port upstream [Mi Complication Bridge v1.1.1](https://github.com/lindepuu/wearos-mi-complication-bridge/releases/tag/v1.1.1) UI layout and status fixes: round-screen title sizing and margins; display the specific connection state in the developer status card rather than an ambiguous inactive label.

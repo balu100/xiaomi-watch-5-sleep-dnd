@@ -14,16 +14,29 @@ On Windows, with JDK/Android SDK configured for the existing Gradle project:
 
 Both build variants use application ID `com.lindepuu.mibridge.sleepdnd` to avoid overwriting the upstream signed APK.
 Disable the upstream bridge (using its toggle) before testing the combined app, and stop the standalone probe.
-Grant notifications if desired. For a read-only test, reveal Developer tools and enable **Sleep diagnostics** with automation off. For an automation test, use the primary **Auto Sleep DND** switch. Return to the watch face.
+Grant notifications if desired. For a read-only test, reveal Developer tools and enable **Sleep diagnostics** with automation off. For an automation test, use **Auto Sleep DND**. In the debug build, scroll to the separate **Developer: Sleep logs** switch at the bottom, enable capture, and return to the watch face. This persisted opt-in defaults to off. The release (non-debuggable) build cannot enable it.
+
+With ADB connected to the watch, collect the existing files using read-only commands. For PowerShell, omit the `-s <watch-serial>` option if only the watch is connected:
 
     adb -s <watch-serial> logcat -d -s SleepDND:I
     adb -s <watch-serial> shell dumpsys activity services com.lindepuu.mibridge.sleepdnd
-    adb -s <watch-serial> shell run-as com.lindepuu.mibridge.sleepdnd cat /data/user_de/0/com.lindepuu.mibridge.sleepdnd/no_backup/sleep-events.log
+    adb -s <watch-serial> shell dumpsys activity exit-info com.lindepuu.mibridge.sleepdnd
 
-The log uses UTC timestamps and contains raw sleep-state values, duration, score, evaluation, and connection diagnostics. If the service delivers a DailyRemind callback, only its type and sleeping flag are recorded; no additional reminders or measurements are requested.
-If rotated, the preceding file is sleep-events.previous.log in the same directory.
+    $pkg = "com.lindepuu.mibridge.sleepdnd"
+    $dir = "/data/user_de/0/$pkg/no_backup"
+    foreach ($name in @("sleep-transitions.previous.log", "sleep-transitions.log", "sleep-events.previous.log", "sleep-events.log")) {
+        adb shell run-as $pkg cat "$dir/$name" | Set-Content -Encoding utf8 -Path $name
+    }
+
+If a file does not exist yet, no rotation or capture in that category has created it. A zero-byte export of that file is expected; it does not show that the service is broken.
+
+- `sleep-transitions.log` and `sleep-transitions.previous.log`: independent 64 KiB each timeline for accepted transitions, DND requests/readbacks, service lifecycle, subscription acknowledgements and recovery decisions.
+- `sleep-events.log` and `sleep-events.previous.log`: 16 KiB each raw diagnostic buffer. Existing files from earlier releases may still contain their old mixed-format records. Repeated identical raw reports are represented by a first report and additional-count summaries with monotonic first/last timestamps. Summaries flush on a different payload, a critical event, turning logging off, or a further callback after the count/time threshold. There is no timer, and an abrupt kill can lose the final in-memory count.
+- New records include UTC wall time, elapsed realtime, app version and PID. Subscription generations tie initial versus subsequent reports and disconnects to their attempts. Durations/scores are diagnostic payload only; no extra measurements or reminders are requested.
+- Disable capture after exporting. Previously recorded files remain on the device until rotation or app-data removal. While off the Sleep subsystem writes neither its optional local logs nor optional `SleepDND` logcat entries; rare operational service/IPC warnings and independent Bridge logs may still appear. Monitoring, DND and ownership persistence are unaffected. No new polling, timer, sensor request, wakeup alarm or acquired wakelock is introduced.
+- Treat logs as private health data. Wireless debugging can be turned off overnight.
+
 The initial callback after every subscription may be cached; subsequent events are not assumed fresh without testing.
-No permanent wake lock or additional sensor polling is used. Wireless debugging can be turned off overnight.
 
 Check that the service remains foreground with either feature enabled, that the complication bridge still works,
 and that disabling sleep monitoring unsubscribes topic 5 without interrupting the bridge.
@@ -77,7 +90,7 @@ The probe intentionally does not auto-register at boot. Release manifest and run
 
 ## Current milestone
 
-First overnight test (2026-12-15): state 5 and 4 both reached the subscriber, interleaved with ambiguous 3 and duplicate 4. The transition times matched the user's actual sleep/wake times. Alpha.2 implements opt-in automation; validate it on-device, including missing events and reconnects. Check the Xiaomi-side binding with `adb shell dumpsys activity services com.xiaomi.miwear.healthservices`. Compare current and rotated logs after waking. Never use state 3 or statistics validity alone as a transition trigger.
+First overnight test (2026-12-15): state 5 and 4 both reached the subscriber, interleaved with ambiguous 3 and duplicate 4. The transition times matched the user's actual sleep/wake times. Alpha.2 implements opt-in automation; validate it on-device, including missing events and reconnects. Check the Xiaomi-side binding with `adb shell dumpsys activity services com.xiaomi.miwear.healthservices`. Enable Developer: Sleep logs before the test; compare the current and rotated raw and transition logs after waking. Never use state 3 or statistics validity alone as a transition trigger.
 
 ## Alpha.2 automation test
 

@@ -58,7 +58,7 @@ object AutoSleepDnd {
         alarm(context).set(AlarmManager.ELAPSED_REALTIME, at, expiryIntent(context))
 
     private fun log(context: Context, event: String) {
-        SleepMonitor.appendEvent(context, "Auto DND: " + event)
+        SleepDiagnostics.critical(context, "Auto DND: " + event)
         BridgeManager.notifyStatusChanged()
     }
 
@@ -219,6 +219,12 @@ object AutoSleepDnd {
     // End the current detection session. A disconnect must not repeatedly
     // bypass a cleanup backoff that was already started by a wake/disable.
     fun endSession(context: Context, reason: String) {
+        if (SleepDiagnostics.isEnabled(context)) {
+            runCatching {
+                SleepDiagnostics.critical(context, "Auto DND: Ending detection session ($reason), " +
+                    "owned=" + hasPendingOwnership(context) + " cleanupPending=" + isCleanupPending(context))
+            }
+        }
         retryActivation = false
         if (isCleanupPending(context)) retryPending(context, reason)
         else release(context, reason)
@@ -228,6 +234,12 @@ object AutoSleepDnd {
     // Restore the existing deadline, not a fresh backoff or retry budget.
     // Called only when recovering an ended session, never on a live sleep rule.
     fun recoverSession(context: Context, reason: String) {
+        if (SleepDiagnostics.isEnabled(context)) {
+            runCatching {
+                SleepDiagnostics.critical(context, "Auto DND: Recovering detection session ($reason), " +
+                    "owned=" + hasPendingOwnership(context) + " cleanupPending=" + isCleanupPending(context))
+            }
+        }
         retryActivation = false
         if (!isCleanupPending(context)) {
             release(context, reason)

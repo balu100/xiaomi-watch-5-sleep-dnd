@@ -87,7 +87,7 @@ The app requests OFF for its own Zen rule when a native wake event is accepted. 
 
 **How do I access diagnostics?**
 
-Tap the app title seven times to reveal Developer tools, including standalone sleep monitoring, manual DND tests and rule status. See the [testing guide](SLEEP_DND_TEST.md) for diagnostics and troubleshooting.
+In the debug build, scroll to **Developer: Sleep logs** and enable capture only when investigating a problem. It is off by default and changes neither monitoring nor DND. Tap the app title seven times to reveal the separate Developer tools, including standalone sleep monitoring, manual DND tests and rule status. See the [testing guide](SLEEP_DND_TEST.md) for exports and troubleshooting.
 
 ## Project status
 

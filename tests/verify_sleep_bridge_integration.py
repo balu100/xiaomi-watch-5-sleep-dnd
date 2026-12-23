@@ -128,6 +128,30 @@ class IntegrationBoundaries(unittest.TestCase):
         self.assertIn("when (sleepForegroundStatus)", self.ui)
         self.assertIn("snapshot.foregroundPromotionFailed", self.ui)
 
+    def test_logging_is_optional_and_separate_from_sleep_automation(self):
+        monitor = (SRC / "sleep/SleepMonitor.java").read_text(encoding="utf-8")
+        logs = (SRC / "sleep/SleepDiagnostics.java").read_text(encoding="utf-8")
+        self.assertIn("getBoolean(ENABLED, false)", logs)
+        self.assertIn("ApplicationInfo.FLAG_DEBUGGABLE", logs)
+        self.assertEqual(logs.count("if (!isEnabled(context)) return;"), 2)
+        self.assertIn('RAW = "sleep-events"', logs)
+        self.assertIn('IMPORTANT = "sleep-transitions"', logs)
+        self.assertIn("if (SleepDiagnostics.isAvailable(context))", self.ui)
+        self.assertGreater(self.ui.index("if (SleepDiagnostics.isAvailable(context))"),
+                           self.ui.index("if (developerTools)"))
+        control = self.ui.split("if (SleepDiagnostics.isAvailable(context))", 1)[1]
+        control = control.split("Spacer(modifier = Modifier.height(12.dp))", 1)[0]
+        self.assertIn("SleepDiagnostics.setEnabled(context, enabled)", control)
+        for word in ("setAutoDndEnabled", "setSleepMonitorEnabled", "setBridgeEnabled",
+                     "setInterruptionFilter", "startForegroundService", "AutoSleepDnd.release"):
+            self.assertNotIn(word, control)
+        self.assertNotIn("appendEvent", monitor)
+        self.assertIn("int accepted = filter.accept(report.state, first || !subscribed);", monitor)
+        self.assertIn("AutoSleepDnd.INSTANCE.onState(context, report.state, accepted != 0);", monitor)
+        self.assertIn('AutoSleepDnd.INSTANCE.endSession(context, "subscription ended");', monitor)
+        for word in ("Handler", "AlarmManager", "WakeLock", "postDelayed", "scheduleAtFixedRate"):
+            self.assertNotIn(word, logs)
+
 
 if __name__ == "__main__":
     unittest.main()

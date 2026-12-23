@@ -25,4 +25,8 @@
     <string name="complication_notif_channel_desc">Keeps Xiaomi complications updating on custom watch faces</string>
     <string name="complication_notif_running_title">Complication Bridge</string>
     <string name="complication_notif_running_text">Keeping Xiaomi complications active</string>
+    <string name="toggle_sleep_logs_title">Developer: Sleep logs</string>
+    <string name="sleep_logs_off">Off · no diagnostic capture</string>
+    <string name="sleep_logs_on">On · save local diagnostics</string>
+    <string name="sleep_logs_unsaved">Could not save setting</string>
 </resources>

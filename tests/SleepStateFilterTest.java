@@ -29,6 +29,25 @@ public final class SleepStateFilterTest {
         filter.reset();
         expect(0, filter.accept(4, true));
         expect(5, filter.accept(5, false));
+        // The same first cached 5 and subsequent ambiguous 3 are compatible
+        // with both a real sleeper and an already-awake watch. A first-report
+        // activation cannot distinguish these two cases. Fail open.
+        for (String scenario : new String[] {"still asleep on reconnect", "awake with stale cache"}) {
+            filter.reset();
+            expect(0, filter.accept(5, true));
+            expect(0, filter.accept(3, false));
+            expect(0, filter.getState());
+            System.out.println("Indistinguishable reconnect case: " + scenario);
+        }
+        // A report before subscribe acknowledgement also lacks acceptance.
+        filter.reset();
+        expect(0, filter.accept(3, true));
+        expect(0, filter.accept(5, true));
+        expect(0, filter.accept(3, false));
+        expect(0, filter.getState());
+        expect(5, filter.accept(5, false));
+        expect(0, filter.accept(5, false));
+        expect(4, filter.accept(4, false));
         System.out.println("SleepStateFilter: all checks passed");
     }
 }

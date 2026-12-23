@@ -45,6 +45,7 @@ import androidx.wear.compose.material3.SwitchButton
 import androidx.wear.compose.material3.Text
 import com.lindepuu.mibridge.R
 import com.lindepuu.mibridge.sleep.SleepMonitor
+import com.lindepuu.mibridge.sleep.SleepDiagnostics
 import com.lindepuu.mibridge.sleep.AutoSleepDnd
 import com.lindepuu.mibridge.manager.BridgeManager
 import com.lindepuu.mibridge.manager.BridgeManager.ForegroundStatus
@@ -65,6 +66,8 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
     var autoOwned by remember { mutableStateOf(AutoSleepDnd.hasPendingOwnership(context)) }
     var cleanupPending by remember { mutableStateOf(AutoSleepDnd.isCleanupPending(context)) }
 
+    var diagnosticLogging by remember { mutableStateOf(SleepDiagnostics.isEnabled(context)) }
+    var logPreferenceError by remember { mutableStateOf(false) }
     var developerTools by remember { mutableStateOf(false) }
     var titleTaps by remember { mutableStateOf(0) }
     var lastTitleTap by remember { mutableStateOf(0L) }
@@ -104,6 +107,7 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
 
     LaunchedEffect(statusVersion, uiActive, developerTools) {
         if (!uiActive) return@LaunchedEffect
+        diagnosticLogging = SleepDiagnostics.isEnabled(context)
         snapshot = ComplicationBridgeManager.getSnapshot(context)
         refreshDndUi()
     }
@@ -304,6 +308,28 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
                         modifier = Modifier.fillMaxWidth()) { Text("Hide developer tools") }
                 }
 
+                if (SleepDiagnostics.isAvailable(context)) {
+                    SwitchButton(
+                        checked = diagnosticLogging,
+                        onCheckedChange = { enabled ->
+                            logPreferenceError = !SleepDiagnostics.setEnabled(context, enabled)
+                            diagnosticLogging = SleepDiagnostics.isEnabled(context)
+                            if (diagnosticLogging) {
+                                refreshDndUi()
+                                SleepDiagnostics.critical(context,
+                                    "Capture snapshot: monitor=" + sleepEnabled + " auto=" + autoEnabled +
+                                        " foreground=" + sleepForegroundStatus + " status=" + sleepStatus +
+                                        " owned=" + autoOwned + " cleanupPending=" + cleanupPending +
+                                        " rule=" + ownRule)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.toggle_sleep_logs_title)) },
+                        secondaryLabel = { Text(stringResource(if (logPreferenceError)
+                            R.string.sleep_logs_unsaved else if (diagnosticLogging)
+                            R.string.sleep_logs_on else R.string.sleep_logs_off)) }
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }

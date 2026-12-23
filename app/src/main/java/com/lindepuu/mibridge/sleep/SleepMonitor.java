@@ -13,11 +13,6 @@ import android.os.RemoteException;
 import android.os.SystemClock;
 import android.util.Log;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -35,7 +30,8 @@ public final class SleepMonitor {
     private static final String CALLBACK = PKG + ".IMiHealthServiceCallback";
     private static final int TOPIC = 5, SET_CALLBACK = 8, SUBSCRIBE = 4,
             UNSUBSCRIBE = 5, DAILY_REMIND = 5, TOPIC_REPORT = 7;
-    private static final long MAX_LOG_BYTES = 16 * 1024;
+    // Process-local attempt generation; PID and elapsed time are logged separately.
+    private static long nextGeneration;
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
     // Main-thread-owned count includes queued unsubscribe and in-flight IPC.
     // Never enqueue a new subscription behind a permanently stuck Binder call.
@@ -109,6 +105,7 @@ public final class SleepMonitor {
         }
         Attempt a = new Attempt();
         attempt = a;
+        SleepDiagnostics.critical(context, "Binding health service generation=" + a.generation);
         Intent intent = new Intent(PKG + ".action.BIND_MI_HEALTH_SERVICE");
         intent.setComponent(new ComponentName(PKG, PKG + ".MiHealthService"));
         try {
@@ -131,6 +128,9 @@ public final class SleepMonitor {
     private void retry(Attempt a, String reason) {
         if (!current(a)) return;
         long delay = reconnectBackoff.failed(SystemClock.elapsedRealtime());
+        SleepDiagnostics.critical(context, "Health connection lost generation=" + a.generation
+                + " reason=" + reason + " lastAccepted=" + filter.getState()
+                + " retryDelayMs=" + delay);
         closeAttempt();
         record(reason + "; retry in " + delay / 1000 + "s", "Retrying");
         main.postDelayed(this::connect, delay);
@@ -139,6 +139,8 @@ public final class SleepMonitor {
     private void closeAttempt() {
         Attempt a = attempt;
         attempt = null;
+        if (a != null) SleepDiagnostics.critical(context, "Closing health generation="
+                + a.generation + " lastAccepted=" + filter.getState());
         filter.reset();
         lastReport = enabled ? "Waiting for live 4/5" : "";
         AutoSleepDnd.INSTANCE.endSession(context, "subscription ended");
@@ -151,24 +153,30 @@ public final class SleepMonitor {
             IBinder binder = a.remote;
             if (binder != null && a.subscribeAttempted) {
                 try {
-                    Log.i(TAG, "unsubscribeTopic(5) result=" + transact(binder, UNSUBSCRIBE, a));
+                    int result = transact(binder, UNSUBSCRIBE, a);
+                    BINDER_MAIN.post(() -> SleepDiagnostics.critical(context,
+                            "unsubscribeTopic(5) generation=" + a.generation + " result=" + result));
                 } catch (Exception e) {
                     Log.w(TAG, "Unsubscribe failed", e);
+                    BINDER_MAIN.post(() -> SleepDiagnostics.critical(context,
+                            "Unsubscribe failed generation=" + a.generation + ": " + e));
                 }
             }
         });
         if (a.bindAttempted) {
             try { context.unbindService(a); }
             catch (IllegalArgumentException e) {
-                Log.d(TAG, "Connection was not registered", e);
+                SleepDiagnostics.critical(context, "Connection was not registered generation=" + a.generation);
             } catch (RuntimeException e) {
                 Log.w(TAG, "Unbind failed", e);
+                SleepDiagnostics.critical(context, "Unbind failed generation=" + a.generation + ": " + e);
             }
             a.bindAttempted = false;
         }
     }
 
     private final class Attempt implements ServiceConnection {
+        final long generation = ++nextGeneration;
         volatile boolean active = true;
         volatile IBinder remote;
         boolean bindAttempted;
@@ -198,16 +206,23 @@ public final class SleepMonitor {
                             if (!current(Attempt.this)) return;
                             boolean first = firstReport;
                             firstReport = false;
-                            record("Topic 5: sleepState=" + report.state + " "
-                                    + (first ? "FIRST_AFTER_SUBSCRIBE (possibly cached)"
-                                             : "SUBSEQUENT (freshness unverified)")
-                                    + " sleepTime=" + report.time
-                                    + " sleepQualityScore=" + report.score
-                                    + " evaluation=" + report.evaluation, null);
+                            if (SleepDiagnostics.isEnabled(context)) {
+                                SleepDiagnostics.raw(context, "Topic 5: sleepState=" + report.state
+                                        + " generation=" + generation
+                                        + (first ? " FIRST_CALLBACK (possibly cached)"
+                                                 : " SUBSEQUENT (freshness unverified)")
+                                        + " subscribed=" + subscribed
+                                        + " sleepTime=" + report.time
+                                        + " sleepQualityScore=" + report.score
+                                        + " evaluation=" + report.evaluation);
+                                if (first) SleepDiagnostics.critical(context,
+                                        "First Topic 5 report ignored: generation=" + generation
+                                        + " state=" + report.state + " subscribed=" + subscribed);
+                            }
                             int accepted = filter.accept(report.state, first || !subscribed);
                             if (accepted != 0) {
                                 lastReport = accepted == 5 ? "ASLEEP (5)" : "AWAKE (4)";
-                                record("Accepted sleep transition: " + lastReport, null);
+                                record("Accepted sleep transition: " + lastReport + " generation=" + generation, null);
                             }
                             if (!first && subscribed && (report.state == 4 || report.state == 5)) {
                                 // Duplicates may retry explicit actuation failures,
@@ -217,7 +232,7 @@ public final class SleepMonitor {
                         });
                     } catch (RuntimeException e) {
                         main.post(() -> {
-                            if (current(Attempt.this)) record("Callback decode failed: " + e, null);
+                            if (current(Attempt.this)) SleepDiagnostics.raw(context, "Callback decode failed generation=" + generation + ": " + e);
                         });
                     }
                 }
@@ -225,11 +240,11 @@ public final class SleepMonitor {
                     try {
                         String event = decodeDailyRemind(data);
                         if (event != null) main.post(() -> {
-                            if (current(Attempt.this)) record(event, null);
+                            if (current(Attempt.this)) SleepDiagnostics.raw(context, event + " generation=" + generation);
                         });
                     } catch (RuntimeException e) {
                         main.post(() -> {
-                            if (current(Attempt.this)) record("DailyRemind decode failed: " + e, null);
+                            if (current(Attempt.this)) SleepDiagnostics.raw(context, "DailyRemind decode failed generation=" + generation + ": " + e);
                         });
                     }
                 }
@@ -243,7 +258,7 @@ public final class SleepMonitor {
             remote = binder;
             main.removeCallbacks(timeout);
             main.postDelayed(timeout, 30000);
-            record("Connected: " + name.flattenToShortString(), "Subscribing");
+            record("Connected: " + name.flattenToShortString() + " generation=" + generation, "Subscribing");
             submitBinder(() -> {
                 if (!active) return;
                 try {
@@ -259,7 +274,7 @@ public final class SleepMonitor {
                         reconnectBackoff.subscribed(SystemClock.elapsedRealtime());
                         subscribed = true;
                         main.removeCallbacks(timeout);
-                        record("subscribeTopic(5) result=0", "Subscribed");
+                        record("subscribeTopic(5) result=0 generation=" + generation, "Subscribed");
                     });
                 } catch (Exception e) {
                     main.post(() -> retry(this, "Binder operation failed: " + e));
@@ -348,29 +363,8 @@ public final class SleepMonitor {
 
     private void record(String event, String newStatus) {
         if (newStatus != null) status = newStatus;
-        appendEvent(context, event);
+        SleepDiagnostics.critical(context, event);
         changed.run();
     }
 
-    // All callers run on main. Shared bounded log for raw events and DND requests.
-    public static void appendEvent(Context context, String event) {
-        Log.i(TAG, event);
-        // Keep sleep payload and connection diagnostics in local no-backup storage.
-        // Rotate at 16 KiB, retaining at most one previous file. No periodic writes.
-        try {
-            File dir = context.createDeviceProtectedStorageContext().getNoBackupFilesDir();
-            File log = new File(dir, "sleep-events.log");
-            byte[] line = (Instant.now() + " " + event + "\n").getBytes(StandardCharsets.UTF_8);
-            if (log.length() + line.length > MAX_LOG_BYTES) {
-                File old = new File(dir, "sleep-events.previous.log");
-                if (old.exists() && !old.delete()) throw new IOException("Cannot rotate previous log");
-                if (!log.renameTo(old)) throw new IOException("Cannot rotate log");
-            }
-            try (FileOutputStream stream = new FileOutputStream(log, true)) {
-                stream.write(line);
-            }
-        } catch (IOException | RuntimeException e) {
-            Log.w(TAG, "Diagnostic log write failed", e);
-        }
-    }
 }

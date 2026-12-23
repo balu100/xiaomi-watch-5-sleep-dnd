@@ -60,3 +60,35 @@ from `101d09d` was ported to the split services rather than cherry-picked.
 The original logged baseline had four successful owned-rule ON/OFF readbacks
 without observed reconnect, not four tests of this branch. See
 [findings](../findings.md#11-overnight-automatic-dnd-validation-2026-12-16).
+
+## Alpha.3 diagnostics and reconnect limitation
+
+The normal debug screen has a separate, persisted Developer: Sleep logs switch (default OFF). See [export instructions](../SLEEP_DND_TEST.md#build-and-test). Important sleep/DND evidence and raw diagnostics have independent rotation budgets. No new periodic work is performed.
+
+The current state/actuation path is unchanged. When the health service disconnects,
+both main and Ultimate intentionally release app-owned DND and ignore the first
+possibly cached report after a new subscription. A sole initial 5 followed by only
+ambiguous 3s has two indistinguishable explanations: the wearer is still asleep,
+or the wearer has awoken but the native provider returned stale cached sleep.
+The wire payload has no event timestamp; fresh data can also precede acknowledgement.
+Neither the historical statistics nor DailyRemind are validated as freshness sources.
+Blindly trusting the first 5 or treating 3 as sleep can silence notifications while awake.
+
+An optional bounded retention grace could keep a previously active, app-owned rule
+through a brief provider outage without requesting ON again, and release on a
+verified wake, disable, or a short expiry. It still cannot guarantee a timely
+release if waking occurs while disconnected or the OS defers execution; it would
+deliberately favor sleep continuity over prompt awake notifications. It is not
+implemented as a bug fix. Capture the subscription generation and accepted
+transitions first; pursue a reliable source-side freshness indicator before
+changing classification. The current fail-open behavior remains the default.
+
+Host-JVM verification: run `bash tests/test_sleep_diagnostics.sh` with JDK 17+,
+plus the existing Java state/retry and Kotlin Bridge tests. The diagnostic test
+runs the production logger with test-only Android fakes, checks OFF and non-debug
+gating, saved setting reload, repeat summaries, both rotation limits, and that
+a raw flood cannot evict ON/OFF evidence. Device-level checks still needed:
+toggle capture without toggling Sleep/Bridge, restart/update, capture a real
+sleep/wake interval, turn capture OFF and verify both file lengths stop changing,
+and compare battery use with debugging off. No actual on-watch behavior is
+claimed by the host tests.

@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.lindepuu.mibridge.R
 import com.lindepuu.mibridge.sleep.SleepMonitor
+import com.lindepuu.mibridge.sleep.SleepDiagnostics
 import com.lindepuu.mibridge.sleep.AutoSleepDnd
 import com.lindepuu.mibridge.manager.BridgeManager
 import com.lindepuu.mibridge.manager.BridgeManager.ForegroundStatus
@@ -50,6 +51,7 @@ class KeepAliveService : Service() {
             true
         } catch (e: RuntimeException) {
             Log.e(TAG, "Sleep foreground promotion failed", e)
+            SleepDiagnostics.critical(this, "Sleep foreground promotion failed: ${e.message}")
             false
         }
         updateForegroundStatus(if (foregroundReady) ForegroundStatus.RUNNING else ForegroundStatus.PROMOTION_FAILED)
@@ -58,6 +60,7 @@ class KeepAliveService : Service() {
             stopSelf()
             return
         }
+        SleepDiagnostics.critical(this, "Sleep service created; foreground ready")
         AutoSleepDnd.recoverSession(this, "service startup recovery")
         registerScreenReceiver()
         serviceScope.launch {
@@ -72,6 +75,10 @@ class KeepAliveService : Service() {
             stopSelfResult(startId)
             return START_NOT_STICKY
         }
+        if (SleepDiagnostics.isEnabled(this)) {
+            SleepDiagnostics.critical(this, "Sleep service start command source=" +
+                (intent?.getStringExtra(EXTRA_SOURCE) ?: "sticky restart") + " startId=" + startId)
+        }
         sleepMonitor.setEnabled(BridgeManager.isSleepMonitorEnabled(this))
         if (!BridgeManager.shouldRunService(this)) {
             stopSelf(startId)
@@ -82,6 +89,7 @@ class KeepAliveService : Service() {
 
     override fun onDestroy() {
         destroyed = true
+        SleepDiagnostics.critical(this, "Sleep service destroyed; foregroundReady=$foregroundReady")
         serviceScope.cancel()
         if (foregroundReady) {
             sleepMonitor.setEnabled(false)
@@ -178,6 +186,7 @@ class KeepAliveService : Service() {
                 context.startForegroundService(intent)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Sleep service start failed (source=$source)", e)
+                SleepDiagnostics.critical(context, "Sleep service start failed (source=$source): ${e.message}")
             }
         }
 
