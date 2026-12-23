@@ -37,7 +37,7 @@ Automatic DND requires Android 15 (API 35) or newer and notification policy acce
 
 ## Installation
 
-1. [Download the stable APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/latest) (want to try the latest development build? [Download the Ultimate alpha APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/tag/ultimate-alpha.1)).
+1. [Download the stable APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/latest) (want to try the latest development build? [Download the Ultimate alpha APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/tag/ultimate-alpha.3)).
 2. Enable developer options and wireless debugging on your watch, then pair and connect with ADB.
 3. Install the APK:
 
