@@ -1,5 +1,11 @@
 # Changelog
 
+## Ultimate alpha.2 — 2026-12-23
+
+- Port upstream [Mi Complication Bridge v1.1.1](https://github.com/lindepuu/wearos-mi-complication-bridge/releases/tag/v1.1.1) UI layout and status fixes: round-screen title sizing and margins; display the specific connection state in the developer status card rather than an ambiguous inactive label.
+- Retain the independent Bridge and Auto Sleep DND switches, their live status summaries, the seven-tap developer menu, and the watch-face switching hint.
+- Sleep detection, DND ownership and cleanup, service isolation, retry policies, package ID and signing configuration are unchanged from Ultimate alpha.1. Version code increased to 10. On-watch layout, sleep/wake and battery validation remain pending.
+
 ## 0.1.0 — 2026-12-16
 
 - Shorten the main sleep switch to **Auto Sleep DND** and explain activation during sleep and deactivation on wake, while retaining live status.

@@ -18,6 +18,18 @@ class IntegrationBoundaries(unittest.TestCase):
         self.ui = (SRC / "presentation/MiBridgeScreen.kt").read_text(encoding="utf-8")
         self.cleanup_receiver = (SRC / "receiver/PostBudgetCleanupReceiver.kt").read_text(encoding="utf-8")
 
+    def test_upstream_111_ui_preserves_sleep_controls(self):
+        self.assertIn("top = 26.dp, bottom = 24.dp", self.ui)
+        self.assertIn("Modifier.padding(horizontal = 24.dp).clickable", self.ui)
+        self.assertIn("title = bridgeSummary", self.ui)
+        self.assertIn("text = title,", self.ui)
+        self.assertIn("secondaryLabel = { Text(sleepSummary) }", self.ui)
+        self.assertIn("BridgeManager.setAutoDndEnabled(context, enabled)", self.ui)
+        self.assertIn("titleTaps >= 7", self.ui)
+        self.assertIn("if (developerTools)", self.ui)
+        self.assertNotIn("StatusLine(", self.ui)
+        self.assertNotIn("R.string.status_inactive", self.ui)
+
     def test_components_and_dnd_permission(self):
         root = ET.parse(APP / "AndroidManifest.xml").getroot()
         services = {el.get(NS + "name"): el for el in root.findall("application/service")}

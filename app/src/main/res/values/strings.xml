@@ -2,7 +2,9 @@
     <string name="app_name">Mi Watch Bridge</string>
     <string name="header_title">Mi Watch Bridge</string>
     <string name="status_active">Connection held</string>
-    <string name="status_inactive">Bridge inactive</string>
+    <string name="status_paused">Disabled</string>
+    <string name="status_connecting">Connecting</string>
+    <string name="status_retrying">Retrying</string>
     <string name="toggle_bridge_title">Complication Bridge</string>
     <string name="toggle_bridge_desc">Keep watch face data updating</string>
     <string name="notif_channel_name">Mi Watch Bridge Keep-Alive</string>

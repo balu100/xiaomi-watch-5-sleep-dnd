@@ -1,6 +1,6 @@
 # Mi Watch Bridge — Xiaomi Watch 5 Automatic Sleep DND
 
-> **Integration review branch (not a release):** Upstream Complication Bridge v1.1.0 now runs in its own process. The previous overnight test below predates this split. See the [integration notes and watch test matrix](docs/upstream-v1.1.0-integration.md) before considering installation.
+> **Ultimate Edition preview branch:** Upstream Complication Bridge v1.1.0 runs in its own process; v1.1.1 UI fixes are integrated. The previous overnight test below predates this split. See the [integration notes and watch test matrix](docs/upstream-v1.1.0-integration.md) before considering installation.
 
 Automatically enable **Do Not Disturb (DND) when you fall asleep and turn it off when you wake up**, using Xiaomi Watch 5's native sleep detection. Mi Watch Bridge also helps keep Xiaomi health and weather complications updating on custom Wear OS watch faces.
 
@@ -39,7 +39,7 @@ Automatic DND requires Android 15 (API 35) or newer and notification policy acce
 
 ## Installation
 
-1. [Download the stable APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/latest) (want to try the latest development build? [Download the Ultimate alpha APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/tag/ultimate-alpha.1)).
+1. [Download the stable APK](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/latest) (want to try the latest development build? [Open the Ultimate alpha prerelease](https://github.com/balu100/xiaomi-watch-5-sleep-dnd/releases/tag/ultimate-alpha.2)).
 2. Enable developer options and wireless debugging on your watch, then pair and connect with ADB.
 3. Install the APK:
 

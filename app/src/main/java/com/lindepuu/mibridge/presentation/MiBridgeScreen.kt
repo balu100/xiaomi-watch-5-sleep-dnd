@@ -136,13 +136,13 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
     }
 
     val bridgeSummary = when {
-        !snapshot.enabled -> "Disabled"
+        !snapshot.enabled -> stringResource(R.string.status_paused)
         !snapshot.watchfaceInstalled -> "Xiaomi watch-face service unavailable"
         snapshot.foregroundPromotionFailed -> "Foreground service start failed"
         !snapshot.serviceRunning -> "Service starting or unavailable"
-        snapshot.bindingInFlight -> "Connecting"
+        snapshot.bindingInFlight -> stringResource(R.string.status_connecting)
         snapshot.bound -> stringResource(R.string.status_active)
-        else -> "Retrying"
+        else -> stringResource(R.string.status_retrying)
     }
 
     MiBridgeTheme {
@@ -152,13 +152,13 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 14.dp, vertical = 20.dp),
+                    .padding(start = 14.dp, end = 14.dp, top = 26.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = stringResource(R.string.header_title),
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.padding(horizontal = 24.dp).clickable {
                         val now = SystemClock.uptimeMillis()
                         titleTaps = if (now - lastTitleTap > 2000L) 1 else titleTaps + 1
                         lastTitleTap = now
@@ -167,7 +167,7 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
                             titleTaps = 0
                         }
                     },
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center
                 )
 
@@ -281,6 +281,7 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("Developer tools", style = MaterialTheme.typography.titleSmall)
                     StatusCard(
+                        title = bridgeSummary,
                         subtitle = buildSubtitle(snapshot),
                         note = snapshot.lastError,
                         isOk = snapshot.enabled && snapshot.serviceRunning && snapshot.bound,
@@ -311,6 +312,7 @@ fun MiBridgeScreen(statusVersion: Long, uiActive: Boolean) {
 
 @Composable
 private fun StatusCard(
+    title: String,
     subtitle: String,
     note: String?,
     isOk: Boolean,
@@ -338,8 +340,7 @@ private fun StatusCard(
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = if (isOk) stringResource(R.string.status_active)
-                else stringResource(R.string.status_inactive),
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isOk) MaterialTheme.colorScheme.onSurface
